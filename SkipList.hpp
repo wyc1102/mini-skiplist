@@ -14,7 +14,7 @@ class SkipList {
 
         Node() : _next(std::vector<T>()) { }
         Node(std::vector<Node*> v) : _next(v) { }
-        Node(T value) : _next(std::vector<T>()), _value(value) { }
+        Node(T value) : _next(std::vector<Node*>()), _value(value) { }
     };
 
     // data
@@ -26,9 +26,6 @@ class SkipList {
     std::random_device _rd;
     std::mt19937 _gen { _rd() };
     std::uniform_int_distribution<> _dis { 0, MAX_LEVEL - 1 };
-
-    // methods
-    Node* find(const T& value) const;
 
   public:
     SkipList() = default;
@@ -52,12 +49,6 @@ class SkipList {
     };
 };
 
-// private
-template <typename T>
-SkipList<T>::Node* SkipList<T>::find(const T& value) const
-{
-}
-
 // public
 template <typename T>
 SkipList<T>::~SkipList()
@@ -73,9 +64,13 @@ template <typename T>
 void SkipList<T>::insert(const T& value)
 {
     Node* node = new Node(value);
+    int level = _dis(_gen);
+    node->_next.resize(level + 1, nullptr);
 
     Node* cur = _head;
     int cur_level = MAX_LEVEL - 1;
+    _update.clear();
+    _update.resize(MAX_LEVEL, nullptr);
     while (cur_level >= 0) {
         while (cur->_next[cur_level] && cur->_next[cur_level]->_value < value) {
             cur = cur->_next[cur_level];
@@ -84,10 +79,65 @@ void SkipList<T>::insert(const T& value)
             delete node;
             return;
         }
-        _update[cur_level] = cur;
+        if (cur_level <= level) {
+            _update[cur_level] = cur;
+        }
         cur_level--;
     }
-    // TODO: 没有完成,接下来应该执行插入逻辑
+
+    for (int i = 0; i <= level; i++) {
+        node->_next[i] = _update[i]->_next[i];
+        _update[i]->_next[i] = node;
+    }
+    _size++;
+}
+
+template <typename T>
+bool SkipList<T>::remove(const T& value)
+{
+    Node* cur = _head;
+    Node* target = nullptr;
+    int cur_level = MAX_LEVEL - 1;
+    _update.clear();
+    _update.resize(MAX_LEVEL, nullptr);
+    while (cur_level >= 0) {
+        while (cur->_next[cur_level] && cur->_next[cur_level]->_value < value) {
+            cur = cur->_next[cur_level];
+        }
+        if (cur->_next[cur_level] && cur->_next[cur_level]->_value == value) {
+            _update[cur_level] = cur;
+            target = cur->_next[cur_level];
+        }
+        cur_level--;
+    }
+    if (!target) {
+        return false;
+    }
+    for (int i = 0; i < MAX_LEVEL; i++) {
+        if (_update[i]) {
+            _update[i]->_next[i] = target->_next[i];
+        }
+    }
+    delete target;
+    _size--;
+    return true;
+}
+
+template <typename T>
+bool SkipList<T>::contains(const T& value) const
+{
+    Node* cur = _head;
+    int cur_level = MAX_LEVEL - 1;
+    while (cur_level >= 0) {
+        while (cur->_next[cur_level] && cur->_next[cur_level]->_value < value) {
+            cur = cur->_next[cur_level];
+        }
+        if (cur->_next[cur_level] && cur->_next[cur_level]->_value == value) {
+            return true;
+        }
+        cur_level--;
+    }
+    return false;
 }
 
 }
